@@ -37,9 +37,10 @@ class Pinecone {
   
     const pineconeIndex = client.Index(settings.index);
     const {
-      status: { ready, host },
-    } = await this.describeIndexRaw();
-    if (!ready) throw new Error("Pinecone::Index not ready.");
+      status, host
+    } = await client.describeIndex(settings.index);
+    
+    if (!status.ready) throw new Error("Pinecone::Index not ready.");
 
     return { client, host, pineconeIndex };
   }

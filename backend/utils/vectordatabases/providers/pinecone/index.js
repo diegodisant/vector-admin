@@ -27,30 +27,27 @@ class Pinecone {
   }
 
   async connect() {
-    const { PineconeClient } = require("@pinecone-database/pinecone");
+    const { Pinecone } = require("@pinecone-database/pinecone");
     const { type, settings } = this.config;
 
     if (type !== "pinecone")
       throw new Error("Pinecone::Invalid Not a Pinecone connector instance.");
 
-    const client = new PineconeClient();
-    await client.init({
-      apiKey: settings.apiKey,
-      environment: settings.environment,
-    });
-
+    const client = new Pinecone({apiKey: settings.apiKey});
+  
     const pineconeIndex = client.Index(settings.index);
     const {
-      status: { ready, host },
-    } = await this.describeIndexRaw();
-    if (!ready) throw new Error("Pinecone::Index not ready.");
+      status, host
+    } = await client.describeIndex(settings.index);
+    
+    if (!status.ready) throw new Error("Pinecone::Index not ready.");
 
     return { client, host, pineconeIndex };
   }
 
   async indexDimensions() {
     const { pineconeIndex } = await this.connect();
-    const description = await pineconeIndex.describeIndexStats1();
+    const description = await pineconeIndex.describeIndexStats();
     return Number(description?.dimension || 0);
   }
 
@@ -110,7 +107,7 @@ class Pinecone {
 
   async totalIndicies() {
     const { pineconeIndex } = await this.connect();
-    const { namespaces } = await pineconeIndex.describeIndexStats1();
+    const { namespaces } = await pineconeIndex.describeIndexStats();
     const totalVectors = Object.values(namespaces).reduce(
       (a, b) => a + (b?.vectorCount || 0),
       0
@@ -125,7 +122,7 @@ class Pinecone {
 
   async namespaces() {
     const { pineconeIndex } = await this.connect();
-    const { namespaces } = await pineconeIndex.describeIndexStats1();
+    const { namespaces } = await pineconeIndex.describeIndexStats();
     const collections = Object.entries(namespaces).map(([name, values]) => {
       return {
         name,
@@ -138,14 +135,14 @@ class Pinecone {
 
   async namespaceExists(index, namespace = null) {
     if (namespace === null) throw new Error("No namespace value provided.");
-    const { namespaces } = await index.describeIndexStats1();
+    const { namespaces } = await index.describeIndexStats();
     return namespaces.hasOwnProperty(namespace);
   }
 
   async namespace(name = null) {
     if (name === null) throw new Error("No namespace value provided.");
     const { pineconeIndex } = await this.connect();
-    const { namespaces } = await pineconeIndex.describeIndexStats1();
+    const { namespaces } = await pineconeIndex.describeIndexStats();
     const collection = namespaces.hasOwnProperty(name)
       ? namespaces[name]
       : null;
